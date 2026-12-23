@@ -1,0 +1,148 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root,
+  .dark {
+    --background: 222 44% 4%;
+    --foreground: 213 36% 94%;
+    --card: 220 38% 7%;
+    --card-foreground: 213 36% 94%;
+    --popover: 220 40% 8%;
+    --popover-foreground: 213 36% 94%;
+    --primary: 185 100% 44%;
+    --primary-foreground: 222 58% 4%;
+    --secondary: 217 30% 13%;
+    --secondary-foreground: 213 24% 88%;
+    --muted: 218 28% 12%;
+    --muted-foreground: 215 16% 56%;
+    --accent: 180 65% 11%;
+    --accent-foreground: 184 55% 88%;
+    --destructive: 3 86% 66%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 217 24% 16%;
+    --input: 217 24% 19%;
+    --ring: 185 100% 44%;
+    --sidebar: 222 47% 5%;
+    --sidebar-foreground: 213 24% 86%;
+    --sidebar-border: 217 24% 13%;
+    --radius: 0.875rem;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased selection:bg-cyan-400/20 selection:text-cyan-200;
+    background-image:
+      radial-gradient(64% 48% at 12% 0%, rgba(0, 208, 226, 0.065) 0%, transparent 65%),
+      radial-gradient(52% 45% at 92% 4%, rgba(251, 113, 133, 0.055) 0%, transparent 60%),
+      radial-gradient(45% 40% at 60% 100%, rgba(52, 211, 153, 0.04) 0%, transparent 65%);
+    background-attachment: fixed;
+  }
+}
+
+@layer utilities {
+  /* Sense-inspired tactile dark glass surface */
+  .glass-surface {
+    background: linear-gradient(
+      165deg,
+      rgba(17, 23, 35, 0.86) 0%,
+      rgba(10, 14, 23, 0.82) 100%
+    );
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    box-shadow:
+      0 1px 0 0 rgba(255, 255, 255, 0.05) inset,
+      0 18px 40px -22px rgba(0, 0, 0, 0.85);
+  }
+
+  .glass-elevated {
+    background: linear-gradient(
+      165deg,
+      rgba(22, 30, 46, 0.92) 0%,
+      rgba(12, 17, 28, 0.9) 100%
+    );
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
+    box-shadow:
+      0 1px 0 0 rgba(255, 255, 255, 0.08) inset,
+      0 24px 54px -20px rgba(0, 0, 0, 0.92);
+  }
+
+  /* Warm coral-amber-rose glowing AI orb inspired by Sense */
+  .sense-orb {
+    background: radial-gradient(
+      circle at 32% 28%,
+      #fde68a 0%,
+      #fb923c 30%,
+      #fb7185 64%,
+      #e11d48 100%
+    );
+    box-shadow:
+      0 0 28px -4px rgba(251, 113, 133, 0.55),
+      0 0 14px -2px rgba(251, 146, 60, 0.45),
+      inset 0 2px 6px rgba(255, 255, 255, 0.45);
+  }
+
+  .sense-orb-cyan {
+    background: radial-gradient(
+      circle at 32% 28%,
+      #cffafe 0%,
+      #22d3ee 36%,
+      #06b6d4 72%,
+      #0e7490 100%
+    );
+    box-shadow:
+      0 0 24px -4px rgba(0, 208, 226, 0.5),
+      inset 0 2px 6px rgba(255, 255, 255, 0.45);
+  }
+
+  .sense-orb-emerald {
+    background: radial-gradient(
+      circle at 32% 28%,
+      #d1fae5 0%,
+      #34d399 40%,
+      #10b981 74%,
+      #047857 100%
+    );
+    box-shadow:
+      0 0 24px -4px rgba(52, 211, 153, 0.45),
+      inset 0 2px 6px rgba(255, 255, 255, 0.45);
+  }
+
+  .sense-orb-amber {
+    background: radial-gradient(
+      circle at 32% 28%,
+      #fef3c7 0%,
+      #fbbf24 38%,
+      #f59e0b 75%,
+      #b45309 100%
+    );
+    box-shadow:
+      0 0 24px -4px rgba(251, 191, 36, 0.45),
+      inset 0 2px 6px rgba(255, 255, 255, 0.45);
+  }
+}
+
+/* Custom sleek dark scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.2);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.35);
+}
