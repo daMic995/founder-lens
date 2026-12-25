@@ -28,6 +28,7 @@ export function SignalFeedWidget({
     simulateNewSignal,
     openPersonaChat,
     setActiveTab,
+    bootstrappingAi,
   } = useFounderLens();
 
   const [filter, setFilter] = useState<"all" | SignalAlert["category"]>("all");
@@ -103,6 +104,20 @@ export function SignalFeedWidget({
       </div>
 
       {/* Signal List */}
+      {visibleSignals.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-white/[0.12] bg-slate-950/40 p-6 text-center">
+          <p className="text-xs font-semibold text-slate-200">
+            {bootstrappingAi
+              ? "Generating tailored signals with Gemini..."
+              : "No signals in this feed yet"}
+          </p>
+          <p className="mt-1 text-[11px] text-slate-400 max-w-md mx-auto">
+            {bootstrappingAi
+              ? "Your AI team is analyzing your startup thesis and market positioning."
+              : "Complete founder calibration or chat with your AI team to populate live market, investor, and customer signals."}
+          </p>
+        </div>
+      ) : (
       <div className="divide-y divide-white/[0.06]">
         {visibleSignals.map((sig) => {
           const persona = personas[sig.personaId];
@@ -153,6 +168,7 @@ export function SignalFeedWidget({
           );
         })}
       </div>
+      )}
 
       <div className="mt-3 pt-3 border-t border-white/[0.06] flex items-center justify-between text-xs">
         <span className="text-slate-500">

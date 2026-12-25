@@ -100,43 +100,49 @@ export function RoadmapView() {
                 <span className="text-xs font-mono text-slate-400">{items.length}</span>
               </div>
 
-              <div className="space-y-2.5">
-                {items.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => toggleRoadmapMilestone(item.id)}
-                    className={cn(
-                      "w-full rounded-2xl border p-3.5 text-left transition-all",
-                      item.completed
-                        ? "border-emerald-400/25 bg-emerald-400/[0.05]"
-                        : "border-white/[0.08] bg-white/[0.02] hover:bg-white/[0.05]"
-                    )}
-                  >
-                    <div className="flex items-start gap-2.5">
-                      {item.completed ? (
-                        <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
-                      ) : (
-                        <Circle className="h-4 w-4 text-slate-500 shrink-0 mt-0.5" />
+              {items.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-white/[0.1] p-4 text-center">
+                  <p className="text-xs text-slate-400">No milestones in {p} yet.</p>
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {items.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => toggleRoadmapMilestone(item.id)}
+                      className={cn(
+                        "w-full rounded-2xl border p-3.5 text-left transition-all",
+                        item.completed
+                          ? "border-emerald-400/25 bg-emerald-400/[0.05]"
+                          : "border-white/[0.08] bg-white/[0.02] hover:bg-white/[0.05]"
                       )}
-                      <div className="min-w-0 flex-1">
-                        <p
-                          className={cn(
-                            "text-xs font-medium leading-snug",
-                            item.completed ? "line-through text-slate-400" : "text-slate-100"
-                          )}
-                        >
-                          {item.title}
-                        </p>
-                        <div className="mt-2 flex items-center justify-between text-[10px] font-mono text-slate-500">
-                          <span>{item.owner}</span>
-                          <span className="text-cyan-300">+{item.impactPoints} health</span>
+                    >
+                      <div className="flex items-start gap-2.5">
+                        {item.completed ? (
+                          <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
+                        ) : (
+                          <Circle className="h-4 w-4 text-slate-500 shrink-0 mt-0.5" />
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <p
+                            className={cn(
+                              "text-xs font-medium leading-snug",
+                              item.completed ? "line-through text-slate-400" : "text-slate-100"
+                            )}
+                          >
+                            {item.title}
+                          </p>
+                          <div className="mt-2 flex items-center justify-between text-[10px] font-mono text-slate-500">
+                            <span>{item.owner}</span>
+                            <span className="text-cyan-300">+{item.impactPoints} health</span>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  </button>
-                ))}
-              </div>
+                    </button>
+                  ))}
+                </div>
+              )}
             </Card>
           );
         })}

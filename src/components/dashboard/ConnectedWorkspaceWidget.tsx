@@ -103,8 +103,18 @@ export function ConnectedWorkspaceWidget({
         })}
       </div>
 
-      {/* Active Embedded Source Card / Live Iframe */}
-      {activeEmbed && (
+      {/* Active Embedded Source Card / Live Iframe or Empty State */}
+      {!activeEmbed ? (
+        <div className="rounded-2xl border border-dashed border-white/[0.12] bg-slate-950/40 p-5 mb-3.5 flex-1 flex flex-col items-center justify-center text-center">
+          <div className="h-9 w-9 rounded-xl bg-cyan-400/10 border border-cyan-400/20 flex items-center justify-center text-cyan-300 mb-2.5">
+            <Link2 className="h-4 w-4" />
+          </div>
+          <p className="text-xs font-semibold text-slate-200">No external links connected yet</p>
+          <p className="mt-1 text-[11px] text-slate-400 max-w-xs">
+            Paste your Notion doc, Google Sheet tracker, Figma file, or GitHub repo below to pin it to your workspace and boost Technical Readiness.
+          </p>
+        </div>
+      ) : (
         <div className="rounded-2xl border border-white/[0.08] bg-slate-950/70 p-3.5 mb-3.5 flex-1 flex flex-col">
           <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/[0.06]">
             <div className="flex items-center gap-2.5 min-w-0">

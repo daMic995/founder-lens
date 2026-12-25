@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -8,8 +8,11 @@ import {
   Check,
   Code2,
   GraduationCap,
+  Link2,
+  Plus,
   Rocket,
   Sparkles,
+  Trash2,
 } from "lucide-react";
 import {
   Dialog,
@@ -32,7 +35,8 @@ import {
 } from "@/components/ui/select";
 import { useFounderLens } from "@/context/FounderLensContext";
 import { FOUNDER_STAGE_META } from "@/data/mockData";
-import { FounderStage, PersonaId } from "@/types/founderlens";
+import { computeHealthMetrics } from "@/lib/healthEngine";
+import { FounderStage, PersonaId, StartupProfile } from "@/types/founderlens";
 import { cn } from "@/lib/utils";
 
 const STAGE_OPTIONS: {
@@ -45,7 +49,15 @@ const STAGE_OPTIONS: {
   { id: "early-career", icon: Briefcase, highlight: "Operators & engineers going 0→1" },
 ];
 
-const DOMAINS = ["SaaS", "AI Tools", "FinTech", "EdTech", "Consumer", "HealthTech", "Hardware / IoT"];
+const DOMAINS = [
+  "SaaS",
+  "AI Tools",
+  "FinTech",
+  "EdTech",
+  "Consumer",
+  "HealthTech",
+  "Hardware / IoT",
+];
 const WEEKLY_HOURS = ["<10 hrs", "10–25 hrs", "20+ hrs", "Full-time"];
 const MATURITY_STAGES = [
   "Pure Ideation",
@@ -60,23 +72,38 @@ export function OnboardingModal() {
     setOnboardingOpen,
     session,
     profile,
-    updateProfile,
+    skills,
     personas,
-    updatePersonaSettings,
-    updateHealthMetric,
-    showToast,
+    roadmap,
+    embeds,
+    completeOnboarding,
   } = useFounderLens();
 
   const [step, setStep] = useState<number>(1);
   const [stage, setStage] = useState<FounderStage>(session.user.stage);
   const [techBalance, setTechBalance] = useState<number>(profile.techBusinessBalance);
   const [weeklyHours, setWeeklyHours] = useState<string>(profile.weeklyHours);
+  const [skillScores, setSkillScores] = useState<Record<string, number>>(() =>
+    Object.fromEntries(skills.map((s) => [s.id, s.current]))
+  );
 
   const [startupName, setStartupName] = useState<string>(profile.startupName);
   const [pitch, setPitch] = useState<string>(profile.oneLinePitch);
-  const [domains, setDomains] = useState<string[]>(profile.domains);
+  const [targetIcp, setTargetIcp] = useState<string>(profile.targetIcp);
+  const [coreProblem, setCoreProblem] = useState<string>(profile.coreProblem);
+  const [initialPricing, setInitialPricing] = useState<string>(profile.initialPricing);
+  const [domains, setDomains] = useState<string[]>(
+    profile.domains.length ? profile.domains : ["SaaS"]
+  );
   const [maturity, setMaturity] = useState<string>(profile.maturityStage);
   const [businessModel, setBusinessModel] = useState<string>(profile.businessModel);
+
+  const [initialEmbedUrl, setInitialEmbedUrl] = useState<string>(embeds[0]?.url || "");
+  const [milestones, setMilestones] = useState<string[]>(() =>
+    roadmap.length > 0
+      ? roadmap.slice(0, 3).map((m) => m.title)
+      : ["", ""]
+  );
 
   const [personaDrafts, setPersonaDrafts] = useState<
     Record<PersonaId, { name: string; strictness: number }>
@@ -95,63 +122,133 @@ export function OnboardingModal() {
 
   const [showPayload, setShowPayload] = useState(false);
 
+  // Sync local form when modal opens with fresh Firestore state
+  useEffect(() => {
+    if (!onboardingOpen) return;
+    setStage(session.user.stage);
+    setTechBalance(profile.techBusinessBalance);
+    setWeeklyHours(profile.weeklyHours);
+    setSkillScores(Object.fromEntries(skills.map((s) => [s.id, s.current])));
+    setStartupName(profile.startupName);
+    setPitch(profile.oneLinePitch);
+    setTargetIcp(profile.targetIcp);
+    setCoreProblem(profile.coreProblem);
+    setInitialPricing(profile.initialPricing);
+    setDomains(profile.domains.length ? profile.domains : ["SaaS"]);
+    setMaturity(profile.maturityStage);
+    setBusinessModel(profile.businessModel);
+    setInitialEmbedUrl(embeds[0]?.url || "");
+    if (roadmap.length > 0) {
+      setMilestones(roadmap.slice(0, 3).map((m) => m.title));
+    }
+  }, [onboardingOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const toggleDomain = (d: string) => {
     setDomains((prev) =>
       prev.includes(d) ? (prev.length > 1 ? prev.filter((x) => x !== d) : prev) : [...prev, d]
     );
   };
 
+  const draftProfile: StartupProfile = useMemo(
+    () => ({
+      startupName: startupName.trim(),
+      oneLinePitch: pitch.trim(),
+      targetIcp: targetIcp.trim(),
+      coreProblem: coreProblem.trim(),
+      initialPricing: initialPricing.trim(),
+      domains,
+      maturityStage: maturity,
+      businessModel,
+      techBusinessBalance: techBalance,
+      weeklyHours,
+    }),
+    [
+      startupName,
+      pitch,
+      targetIcp,
+      coreProblem,
+      initialPricing,
+      domains,
+      maturity,
+      businessModel,
+      techBalance,
+      weeklyHours,
+    ]
+  );
+
   const baselineScores = useMemo(() => {
-    const market = maturity.includes("Customers") ? 92 : maturity.includes("MVP") ? 86 : 82;
-    const tech = Math.min(95, Math.max(62, Math.round(52 + techBalance * 0.42)));
-    const milestone =
-      weeklyHours === "Full-time" ? 90 : weeklyHours === "20+ hrs" ? 85 : weeklyHours === "10–25 hrs" ? 81 : 74;
-    const composite = Math.round(market * 0.4 + tech * 0.3 + milestone * 0.3);
-    return { market, tech, milestone, composite };
-  }, [maturity, techBalance, weeklyHours]);
-
-  const handleComplete = () => {
-    updateProfile(
-      {
-        startupName: startupName.trim() || "FounderLens",
-        oneLinePitch: pitch.trim() || profile.oneLinePitch,
-        domains,
-        maturityStage: maturity,
-        businessModel,
-        techBusinessBalance: techBalance,
-        weeklyHours,
-      },
-      stage
-    );
-
-    (["boss", "intern", "assistant", "customer"] as PersonaId[]).forEach((pid) => {
-      updatePersonaSettings(pid, personaDrafts[pid].name, {
-        ...personas[pid].parameters,
-        strictness: personaDrafts[pid].strictness,
-      });
+    const computed = computeHealthMetrics({
+      profile: draftProfile,
+      skills: skills.map((s) => ({ ...s, current: skillScores[s.id] ?? s.current })),
+      roadmap: milestones
+        .filter((m) => m.trim())
+        .map((title, idx) => ({
+          id: `preview-${idx}`,
+          title,
+          phase: "Now (30d)" as const,
+          owner: "Founder",
+          completed: false,
+          impactPoints: 6,
+        })),
+      customerSignals: [],
+      embeds: initialEmbedUrl.trim()
+        ? [
+            {
+              id: "preview-embed",
+              title: "Workspace",
+              provider: "Custom Link",
+              url: initialEmbedUrl.trim(),
+              updatedAt: "Now",
+              synced: true,
+              previewType: "iframe",
+            },
+          ]
+        : [],
+      internTasks: [],
     });
+    const composite = Math.round(
+      computed.marketViability * 0.4 +
+        computed.technicalReadiness * 0.3 +
+        computed.milestoneProgress * 0.3
+    );
+    return {
+      market: computed.marketViability,
+      tech: computed.technicalReadiness,
+      milestone: computed.milestoneProgress,
+      composite,
+    };
+  }, [draftProfile, skills, skillScores, milestones, initialEmbedUrl]);
 
-    updateHealthMetric("marketViability", baselineScores.market);
-    updateHealthMetric("technicalReadiness", baselineScores.tech);
-    updateHealthMetric("milestoneProgress", baselineScores.milestone);
-
-    setOnboardingOpen(false);
+  const handleComplete = async () => {
+    await completeOnboarding({
+      stage,
+      profile: {
+        ...draftProfile,
+        startupName: draftProfile.startupName || "Untitled Venture",
+      },
+      skillScores,
+      personaDrafts,
+      initialEmbedUrl: initialEmbedUrl.trim() || undefined,
+      initialMilestones: milestones.filter((m) => m.trim().length > 0),
+    });
     setStep(1);
-    showToast(`Workspace calibrated for ${FOUNDER_STAGE_META[stage].roleBadge}`);
   };
 
   const calibrationPayload = {
     founder_stage: stage,
     tech_business_balance: techBalance,
     weekly_hours: weeklyHours,
-    startup: { name: startupName, pitch, domains, maturity, businessModel },
+    skills: skillScores,
+    startup: draftProfile,
+    initial_embed: initialEmbedUrl.trim() || null,
+    initial_milestones: milestones.filter((m) => m.trim()),
     ai_team: personaDrafts,
     baseline_score: baselineScores,
   };
 
   return (
     <Dialog open={onboardingOpen} onOpenChange={setOnboardingOpen}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <div className="flex items-center justify-between pr-8">
             <span className="text-[11px] font-mono uppercase tracking-[0.18em] text-cyan-400">
@@ -160,20 +257,20 @@ export function OnboardingModal() {
             <span className="text-xs font-mono text-slate-400">0{step} / 04</span>
           </div>
           <DialogTitle className="text-xl mt-1">
-            {step === 1 && "Profile your founder stage"}
-            {step === 2 && "Anchor your startup thesis"}
-            {step === 3 && "Calibrate your 4-persona AI team"}
+            {step === 1 && "Profile your founder stage & baseline skills"}
+            {step === 2 && "Anchor your real startup thesis"}
+            {step === 3 && "Set 30-day milestones, links & AI team"}
             {step === 4 && "Review baseline & launch workspace"}
           </DialogTitle>
           <DialogDescription>
             {step === 1 &&
               "FounderLens adapts your widgets, skill benchmarks, and AI team cadence to where you are today."}
             {step === 2 &&
-              "The Boss and The Customer use this context to evaluate every decision and investor pitch."}
+              "Your AI team uses this exact startup context—never generic templates—to advise you."}
             {step === 3 &&
-              "Personalize names and communication strictness. Core persona roles remain locked for integrity."}
+              "Add an optional Notion/Sheets/Figma/GitHub link, your first 30-day targets, and tune your 4 personas."}
             {step === 4 &&
-              "Your starting Startup Health Score is calculated live from your founder calibration."}
+              "Your starting Startup Health Score is computed live. Launching will also bootstrap tailored AI signals."}
           </DialogDescription>
 
           {/* 4-segment progress bar */}
@@ -192,12 +289,12 @@ export function OnboardingModal() {
           </div>
         </DialogHeader>
 
-        {/* STEP 1: FOUNDER PROFILING */}
+        {/* STEP 1: FOUNDER PROFILING & SKILLS */}
         {step === 1 && (
-          <div className="space-y-5 py-2 animate-fade-up">
+          <div className="space-y-4 py-2 animate-fade-up">
             <div>
               <label className="text-xs font-medium text-slate-300">Founder track</label>
-              <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 {STAGE_OPTIONS.map((opt) => {
                   const Icon = opt.icon;
                   const meta = FOUNDER_STAGE_META[opt.id];
@@ -211,7 +308,7 @@ export function OnboardingModal() {
                         setWeeklyHours(meta.defaultHours);
                       }}
                       className={cn(
-                        "rounded-2xl border p-4 text-left transition-all",
+                        "rounded-2xl border p-3.5 text-left transition-all",
                         active
                           ? "border-cyan-400/50 bg-cyan-400/10 shadow-[0_0_24px_-10px_rgba(0,208,226,0.5)]"
                           : "border-white/[0.08] bg-white/[0.02] hover:bg-white/[0.05]"
@@ -220,16 +317,16 @@ export function OnboardingModal() {
                       <div className="flex items-center justify-between">
                         <div
                           className={cn(
-                            "h-8 w-8 rounded-xl flex items-center justify-center",
+                            "h-7 w-7 rounded-xl flex items-center justify-center",
                             active ? "bg-cyan-400 text-slate-950" : "bg-white/[0.06] text-slate-300"
                           )}
                         >
-                          <Icon className="h-4 w-4" />
+                          <Icon className="h-3.5 w-3.5" />
                         </div>
                         {active && <Check className="h-4 w-4 text-cyan-300" />}
                       </div>
-                      <p className="mt-3 text-sm font-semibold text-slate-100">{meta.label}</p>
-                      <p className="mt-1 text-[11px] text-slate-400 leading-relaxed">
+                      <p className="mt-2.5 text-xs font-semibold text-slate-100">{meta.label}</p>
+                      <p className="mt-0.5 text-[11px] text-slate-400 leading-snug">
                         {opt.highlight}
                       </p>
                     </button>
@@ -238,45 +335,73 @@ export function OnboardingModal() {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4">
-              <div className="flex items-center justify-between text-xs mb-3">
-                <span className="font-medium text-slate-200">Technical vs. business balance</span>
-                <span className="font-mono text-cyan-300">
-                  {techBalance}% technical · {100 - techBalance}% business
-                </span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-3.5">
+                <div className="flex items-center justify-between text-xs mb-2.5">
+                  <span className="font-medium text-slate-200">Tech vs. business</span>
+                  <span className="font-mono text-[11px] text-cyan-300">
+                    {techBalance}% tech · {100 - techBalance}% biz
+                  </span>
+                </div>
+                <Slider
+                  value={[techBalance]}
+                  onValueChange={([val]) => setTechBalance(val)}
+                  min={10}
+                  max={90}
+                  step={5}
+                />
               </div>
-              <Slider
-                value={[techBalance]}
-                onValueChange={([val]) => setTechBalance(val)}
-                min={10}
-                max={90}
-                step={5}
-              />
-              <div className="flex justify-between text-[11px] text-slate-400 mt-2">
-                <span>Business-led</span>
-                <span>Balanced</span>
-                <span>Technical-led</span>
+
+              <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-3.5">
+                <label className="text-xs font-medium text-slate-200">Weekly build hours</label>
+                <div className="mt-2 grid grid-cols-2 gap-1.5">
+                  {WEEKLY_HOURS.map((hrs) => (
+                    <button
+                      key={hrs}
+                      type="button"
+                      onClick={() => setWeeklyHours(hrs)}
+                      className={cn(
+                        "rounded-lg border py-1.5 text-[11px] font-medium transition-all",
+                        weeklyHours === hrs
+                          ? "border-cyan-400/50 bg-cyan-400/15 text-cyan-200"
+                          : "border-white/[0.08] bg-white/[0.02] text-slate-400 hover:text-slate-200"
+                      )}
+                    >
+                      {hrs}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
-            <div>
-              <label className="text-xs font-medium text-slate-300">Weekly build commitment</label>
-              <div className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {WEEKLY_HOURS.map((hrs) => (
-                  <button
-                    key={hrs}
-                    type="button"
-                    onClick={() => setWeeklyHours(hrs)}
-                    className={cn(
-                      "rounded-xl border py-2 text-xs font-medium transition-all",
-                      weeklyHours === hrs
-                        ? "border-cyan-400/50 bg-cyan-400/15 text-cyan-200"
-                        : "border-white/[0.08] bg-white/[0.02] text-slate-400 hover:text-slate-200"
-                    )}
-                  >
-                    {hrs}
-                  </button>
-                ))}
+            <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-slate-200">
+                  Self-rated baseline across 5 core founder skills
+                </span>
+                <span className="text-[11px] font-mono text-slate-400">0–100</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-3">
+                {skills.map((sk) => {
+                  const val = skillScores[sk.id] ?? sk.current;
+                  return (
+                    <div key={sk.id}>
+                      <div className="flex justify-between text-[11px] mb-1.5">
+                        <span className="text-slate-300">{sk.name}</span>
+                        <span className="font-mono text-cyan-300">{val}</span>
+                      </div>
+                      <Slider
+                        value={[val]}
+                        onValueChange={([v]) =>
+                          setSkillScores((prev) => ({ ...prev, [sk.id]: v }))
+                        }
+                        min={10}
+                        max={95}
+                        step={5}
+                      />
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -284,21 +409,21 @@ export function OnboardingModal() {
 
         {/* STEP 2: STARTUP THESIS */}
         {step === 2 && (
-          <div className="space-y-4 py-2 animate-fade-up">
+          <div className="space-y-3.5 py-2 animate-fade-up">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="text-xs font-medium text-slate-300">Startup / project name</label>
                 <Input
-                  className="mt-1.5"
+                  className="mt-1"
                   value={startupName}
                   onChange={(e) => setStartupName(e.target.value)}
-                  placeholder="e.g. FounderLens"
+                  placeholder="e.g. StudyFlow, CampusPay, PulseAI"
                 />
               </div>
               <div>
                 <label className="text-xs font-medium text-slate-300">Primary business model</label>
                 <Select value={businessModel} onValueChange={setBusinessModel}>
-                  <SelectTrigger className="mt-1.5">
+                  <SelectTrigger className="mt-1">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -313,18 +438,55 @@ export function OnboardingModal() {
             </div>
 
             <div>
-              <label className="text-xs font-medium text-slate-300">One-sentence pitch</label>
+              <label className="text-xs font-medium text-slate-300">
+                Raw idea / one-sentence pitch
+              </label>
               <Textarea
-                className="mt-1.5 min-h-[72px]"
+                className="mt-1 min-h-[60px]"
                 value={pitch}
                 onChange={(e) => setPitch(e.target.value)}
-                placeholder="What are you building and for whom?"
+                placeholder="What are you building, for whom, and why now?"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-medium text-slate-300">
+                  Target customer (ICP)
+                </label>
+                <Input
+                  className="mt-1"
+                  value={targetIcp}
+                  onChange={(e) => setTargetIcp(e.target.value)}
+                  placeholder="e.g. College athletes, indie devs, local clinics"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-medium text-slate-300">
+                  Pricing hypothesis
+                </label>
+                <Input
+                  className="mt-1"
+                  value={initialPricing}
+                  onChange={(e) => setInitialPricing(e.target.value)}
+                  placeholder="e.g. $9/mo, Free + $29 Pro, 5% take rate"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="text-xs font-medium text-slate-300">Core problem solved</label>
+              <Input
+                className="mt-1"
+                value={coreProblem}
+                onChange={(e) => setCoreProblem(e.target.value)}
+                placeholder="What painful workaround are your users stuck with today?"
               />
             </div>
 
             <div>
               <label className="text-xs font-medium text-slate-300">Industry / domain tags</label>
-              <div className="mt-2 flex flex-wrap gap-2">
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {DOMAINS.map((d) => {
                   const selected = domains.includes(d);
                   return (
@@ -348,14 +510,14 @@ export function OnboardingModal() {
 
             <div>
               <label className="text-xs font-medium text-slate-300">Current maturity stage</label>
-              <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className="mt-1.5 grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {MATURITY_STAGES.map((m) => (
                   <button
                     key={m}
                     type="button"
                     onClick={() => setMaturity(m)}
                     className={cn(
-                      "rounded-xl border px-3.5 py-2.5 text-left text-xs font-medium transition-all",
+                      "rounded-xl border px-3 py-2 text-left text-xs font-medium transition-all",
                       maturity === m
                         ? "border-emerald-400/50 bg-emerald-400/10 text-emerald-200"
                         : "border-white/[0.08] bg-white/[0.02] text-slate-400 hover:text-slate-200"
@@ -369,60 +531,129 @@ export function OnboardingModal() {
           </div>
         )}
 
-        {/* STEP 3: AI TEAM CALIBRATION */}
+        {/* STEP 3: LINKS, MILESTONES & AI TEAM */}
         {step === 3 && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 py-2 animate-fade-up">
-            {(["boss", "intern", "assistant", "customer"] as PersonaId[]).map((pid) => {
-              const p = personas[pid];
-              const draft = personaDrafts[pid];
-              return (
-                <div
-                  key={pid}
-                  className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-4 space-y-3"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <span className={cn("h-6 w-6 rounded-full shrink-0", p.orbClass)} />
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold text-slate-100 truncate">
-                        {p.defaultTitle}
-                      </p>
-                      <p className="text-[11px] text-slate-400 truncate">
-                        Locked: {p.lockedRole}
-                      </p>
-                    </div>
+          <div className="space-y-4 py-2 animate-fade-up">
+            <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-3.5 space-y-2">
+              <label className="text-xs font-medium text-slate-200 flex items-center gap-1.5">
+                <Link2 className="h-3.5 w-3.5 text-cyan-400" />
+                First external workspace link (optional)
+              </label>
+              <Input
+                value={initialEmbedUrl}
+                onChange={(e) => setInitialEmbedUrl(e.target.value)}
+                placeholder="Paste a Notion doc, Google Sheet, Figma file, or GitHub repo URL..."
+                className="h-9 text-xs font-mono"
+              />
+            </div>
+
+            <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-medium text-slate-200">
+                  Initial 30-day milestones (2–3 concrete targets)
+                </label>
+                {milestones.length < 3 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-6 text-[11px] text-cyan-300"
+                    onClick={() => setMilestones((prev) => [...prev, ""])}
+                  >
+                    <Plus className="h-3 w-3" />
+                    Add
+                  </Button>
+                )}
+              </div>
+              <div className="space-y-2">
+                {milestones.map((m, idx) => (
+                  <div key={idx} className="flex items-center gap-2">
+                    <Input
+                      value={m}
+                      onChange={(e) =>
+                        setMilestones((prev) =>
+                          prev.map((item, i) => (i === idx ? e.target.value : item))
+                        )
+                      }
+                      placeholder={
+                        idx === 0
+                          ? "e.g. Interview 10 target users about their current workflow"
+                          : idx === 1
+                          ? "e.g. Ship clickable prototype or MVP v1"
+                          : "e.g. Land first 3 paying beta users"
+                      }
+                      className="h-8 text-xs"
+                    />
+                    {milestones.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setMilestones((prev) => prev.filter((_, i) => i !== idx))
+                        }
+                        className="p-1.5 text-slate-500 hover:text-rose-400 transition-colors"
+                        aria-label="Remove milestone"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                   </div>
-                  <Input
-                    value={draft.name}
-                    onChange={(e) =>
-                      setPersonaDrafts((prev) => ({
-                        ...prev,
-                        [pid]: { ...prev[pid], name: e.target.value },
-                      }))
-                    }
-                    className="h-8 text-xs"
-                    aria-label={`${p.defaultTitle} display name`}
-                  />
-                  <div>
-                    <div className="flex justify-between text-[11px] font-mono text-slate-400 mb-1.5">
-                      <span>Strictness</span>
-                      <span className="text-cyan-300">{draft.strictness.toFixed(2)}</span>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {(["boss", "intern", "assistant", "customer"] as PersonaId[]).map((pid) => {
+                const p = personas[pid];
+                const draft = personaDrafts[pid];
+                return (
+                  <div
+                    key={pid}
+                    className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-3 space-y-2.5"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className={cn("h-5 w-5 rounded-full shrink-0", p.orbClass)} />
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-slate-100 truncate">
+                          {p.defaultTitle}
+                        </p>
+                        <p className="text-[10px] text-slate-400 truncate">
+                          Locked: {p.lockedRole}
+                        </p>
+                      </div>
                     </div>
-                    <Slider
-                      value={[Math.round(draft.strictness * 100)]}
-                      onValueChange={([v]) =>
+                    <Input
+                      value={draft.name}
+                      onChange={(e) =>
                         setPersonaDrafts((prev) => ({
                           ...prev,
-                          [pid]: { ...prev[pid], strictness: v / 100 },
+                          [pid]: { ...prev[pid], name: e.target.value },
                         }))
                       }
-                      min={10}
-                      max={100}
-                      step={5}
+                      className="h-7 text-xs"
+                      aria-label={`${p.defaultTitle} display name`}
                     />
+                    <div>
+                      <div className="flex justify-between text-[10px] font-mono text-slate-400 mb-1">
+                        <span>Strictness</span>
+                        <span className="text-cyan-300">{draft.strictness.toFixed(2)}</span>
+                      </div>
+                      <Slider
+                        value={[Math.round(draft.strictness * 100)]}
+                        onValueChange={([v]) =>
+                          setPersonaDrafts((prev) => ({
+                            ...prev,
+                            [pid]: { ...prev[pid], strictness: v / 100 },
+                          }))
+                        }
+                        min={10}
+                        max={100}
+                        step={5}
+                      />
+                    </div>
                   </div>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
         )}
 
@@ -430,7 +661,6 @@ export function OnboardingModal() {
         {step === 4 && (
           <div className="space-y-4 py-2 animate-fade-up">
             <div className="rounded-2xl border border-white/[0.08] bg-slate-950/60 p-5 flex flex-col sm:flex-row items-center gap-6">
-              {/* Compact SVG Health Ring */}
               <div className="relative h-28 w-28 shrink-0 flex items-center justify-center">
                 <svg className="h-28 w-28 -rotate-90" viewBox="0 0 100 100">
                   <circle
@@ -456,13 +686,15 @@ export function OnboardingModal() {
                   <span className="text-2xl font-bold text-slate-50">
                     {baselineScores.composite}
                   </span>
-                  <span className="text-[10px] font-mono text-emerald-300">READY</span>
+                  <span className="text-[10px] font-mono text-emerald-300">BASELINE</span>
                 </div>
               </div>
 
               <div className="flex-1 w-full space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-semibold text-slate-100">{startupName}</span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-semibold text-slate-100 truncate">
+                    {startupName.trim() || "Untitled Venture"}
+                  </span>
                   <Badge variant="default">{FOUNDER_STAGE_META[stage].roleBadge}</Badge>
                 </div>
                 {[
@@ -486,17 +718,19 @@ export function OnboardingModal() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+              <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3">
                 <p className="font-semibold text-amber-300">{personaDrafts.boss.name}</p>
                 <p className="text-slate-400 mt-1">
-                  &ldquo;Solid {FOUNDER_STAGE_META[stage].label} foundation. Let&apos;s validate pricing pull before expanding scope.&rdquo;
+                  Will pressure-test {startupName.trim() || "your idea"} ({businessModel}) against{" "}
+                  {initialPricing.trim() || "your pricing hypothesis"} and generate initial market signals.
                 </p>
               </div>
-              <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3 text-xs">
+              <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3">
                 <p className="font-semibold text-rose-300">{personaDrafts.customer.name}</p>
                 <p className="text-slate-400 mt-1">
-                  &ldquo;I&apos;m ready to simulate your target {businessModel} buyer and challenge every friction point.&rdquo;
+                  Will simulate {targetIcp.trim() || "your target ICP"} and challenge how well you solve{" "}
+                  {coreProblem.trim() || "their core pain"}.
                 </p>
               </div>
             </div>

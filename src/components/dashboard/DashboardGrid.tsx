@@ -38,6 +38,7 @@ export function DashboardGrid() {
     resetWidgetLayout,
     setTeamDrawerOpen,
     setOnboardingOpen,
+    founderWeek,
   } = useFounderLens();
 
   const [showWidgetTray, setShowWidgetTray] = useState(false);
@@ -125,9 +126,11 @@ export function DashboardGrid() {
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2.5 text-xs font-mono text-slate-400 mb-2">
-            <span className="text-emerald-400 font-semibold">WEEK 14 OF 52</span>
+            <span className="text-emerald-400 font-semibold">WEEK {founderWeek} OF 52</span>
             <span className="text-slate-600">·</span>
-            <span className="text-slate-300">{profile.startupName}</span>
+            <span className="text-slate-300">
+              {profile.startupName.trim() || "Untitled Venture"}
+            </span>
             <span className="text-slate-600">·</span>
             <button
               type="button"

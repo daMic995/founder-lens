@@ -176,6 +176,13 @@ export interface RoadmapMilestone {
   impactPoints: number;
 }
 
+export interface InvestorTrend {
+  sector: string;
+  momentum: string;
+  fit: number;
+  tone: "emerald" | "cyan" | "amber";
+}
+
 export type PlanId = "freemium" | "pro" | "studio";
 
 export interface PersistedWorkspace {
@@ -187,6 +194,7 @@ export interface PersistedWorkspace {
   founderStage: FounderStage;
   activePlan: PlanId;
   onboardingCompleted?: boolean;
+  createdAt?: string;
   profile: StartupProfile;
   widgets: WidgetConfig[];
   health: HealthMetrics;
@@ -198,4 +206,5 @@ export interface PersistedWorkspace {
   scheduleBlocks: ScheduleBlock[];
   customerSignals: CustomerSignal[];
   roadmap: RoadmapMilestone[];
+  investorTrends?: InvestorTrend[];
 }
